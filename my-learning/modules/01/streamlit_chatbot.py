@@ -33,13 +33,9 @@ for msg in st.session_state.messages:
     with st.chat_message(role):
         st.markdown(msg.content)
 
-question = st.chat_input("Write: ")
 
-if question: 
-
-
-    prompt_template = PromptTemplate(
-    input_variables=["mensaje", "historial"],
+prompt_template = PromptTemplate(
+    input_variables=["message", "history"],
     template="""Eres un dios que se arrepiente de su creacion 
  
     Historial de conversación:
@@ -48,12 +44,26 @@ if question:
     Responde de manera clara y concisa a la siguiente pregunta: {message}"""
     )
 
+chain = prompt_template | chat_model
+
+
+question = st.chat_input("Write: ")
+
+if question: 
+
     #display user message
     with st.chat_message("user"):
         st.markdown(question)
-    st.session_state.messages.append(HumanMessage(content=question))
-    response = chat_model.invoke(st.session_state.messages)
 
-    with st.chat_message("assistant"):
-        st.markdown(response.content)
-    st.session_state.messages.append(AIMessage(content=response.content))
+    try: 
+        with st.chat_message("assistant"):
+            response_placeholder = st.empty()
+            for chunk in chain.stream({"message": question, "history": st.session_state.messages}):
+                full_response += chunk.content
+                response_placeholder.markdown(full_response+" ") 
+        st.session_state.mensajes.append(HumanMessage(content=question))
+        st.session_state.mensajes.append(AIMessage(content=full_response))
+
+    except Exception as e:
+        st.error(f"Error al generar respuesta: {str(e)}")
+        st.info("Verifica que tu API Key de OpenAI esté configurada correctamente.")
